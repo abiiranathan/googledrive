@@ -1,4 +1,4 @@
-module github.com/abiiranathan/gdrive
+module github.com/abiiranathan/googledrive
 
 go 1.20
 

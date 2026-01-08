@@ -9,7 +9,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/abiiranathan/gdrive/server"
+	"github.com/abiiranathan/googledrive/server"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
 	"google.golang.org/api/drive/v2"

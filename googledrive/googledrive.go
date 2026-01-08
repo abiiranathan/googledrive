@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/abiiranathan/gdrive/files"
+	"github.com/abiiranathan/googledrive/files"
 	"google.golang.org/api/drive/v3"
 	"google.golang.org/api/option"
 )

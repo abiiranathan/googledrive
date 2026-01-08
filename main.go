@@ -14,9 +14,9 @@ import (
 	"log"
 	"os"
 
-	"github.com/abiiranathan/gdrive/auth"
-	"github.com/abiiranathan/gdrive/googledrive"
-	"github.com/abiiranathan/gdrive/server"
+	"github.com/abiiranathan/googledrive/auth"
+	"github.com/abiiranathan/googledrive/googledrive"
+	"github.com/abiiranathan/googledrive/server"
 )
 
 var UsageText = `
