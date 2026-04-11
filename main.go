@@ -79,7 +79,14 @@ func main() {
 	flag.Usage = Usage
 	if *showHelp || flag.NArg() < 2 {
 		flag.Usage()
-		os.Exit(1)
+
+		// If the user did not provide enough arguments, we will exit with an error code.
+		if flag.NArg() < 2 {
+			fmt.Fprintln(flag.CommandLine.Output(), "Error: Missing required arguments: <drive_path_id> and <local_path_1>")
+			fmt.Fprintln(flag.CommandLine.Output(), "Use -h or --help for more information.")
+			os.Exit(1)
+		}
+		os.Exit(0)
 	}
 
 	RedirectURL = fmt.Sprintf("http://localhost:%s", Port)
@@ -92,6 +99,13 @@ func main() {
 		if path != "" {
 			localPaths = append(localPaths, path)
 		}
+	}
+
+	// If gzip and zip are both true, we will raise an error and exit.
+	if GZipCompress && ZipCompress {
+		fmt.Fprintln(flag.CommandLine.Output(), "Error: Both -gzip and -zip options cannot be true at the same time.")
+		fmt.Fprintln(flag.CommandLine.Output(), "Please choose either gzip or zip compression.")
+		os.Exit(1)
 	}
 
 	// Initialize the GoogleAuth service
@@ -108,11 +122,13 @@ func main() {
 		log.Fatalf("Failed to create Drive client: %v\n", err)
 	}
 
-	var compression driveapi.Compession
+	var compression driveapi.Compression
 	if GZipCompress {
 		compression = driveapi.GZipCompression
 	} else if ZipCompress {
 		compression = driveapi.ZipCompression
+	} else {
+		compression = driveapi.NoCompression
 	}
 
 	// Initialize upload service with the http client

@@ -16,23 +16,23 @@ import (
 	"google.golang.org/api/option"
 )
 
-type Compession int
+type Compression int
 
 const (
-	NoCompression              = -1
-	GZipCompression Compession = iota
+	NoCompression               = -1
+	GZipCompression Compression = iota
 	ZipCompression
 )
 
 type GoogleDriveService struct {
 	service     *drive.Service
 	client      *http.Client
-	compression Compession
+	compression Compression
 }
 
 // NewGoogleDriveService initializes a new GoogleDriveService.
 // If compression is provided, every file is compressed before being sent.
-func NewGoogleDriveService(client *http.Client, compression ...Compession) (*GoogleDriveService, error) {
+func NewGoogleDriveService(client *http.Client, compression ...Compression) (*GoogleDriveService, error) {
 	service, err := drive.NewService(context.Background(), option.WithHTTPClient(client))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create Drive API client: %v", err)
@@ -87,19 +87,22 @@ func (svc *GoogleDriveService) UploadDirectory(
 		}
 		return driveFiles, nil
 	} else {
-		// if dirname ends in / we get .tar.gz or .zip as the name, wierd??
+		// if dirname ends in / we get .tar.gz or .zip as the name, weird??
 		dirname = filepath.Base(dirname)
 		archiveFilename, err := svc.CreateDirArchive(dirname, filePaths)
+		cleanup := func() { _ = os.Remove(archiveFilename) }
 		if err != nil {
+			cleanup()
 			return nil, fmt.Errorf("error compressing file: %v", err)
 		}
-		defer os.Remove(archiveFilename)
 
 		fileInfo, err := os.Stat(archiveFilename)
 		if err != nil {
+			cleanup()
 			return nil, err
 		}
 		driveFile, err := svc.UploadFile(archiveFilename, fileInfo, drivePath)
+		cleanup()
 		return []*drive.File{driveFile}, err
 	}
 }
@@ -122,11 +125,14 @@ func (svc *GoogleDriveService) UploadFile(
 		return uploadFunc(localPath)
 	} else {
 		archiveFilename, err := svc.CreateFileArchive(localPath)
+		cleanup := func() { _ = os.Remove(archiveFilename) }
 		if err != nil {
+			cleanup()
 			return nil, fmt.Errorf("error compressing file: %v", err)
 		}
-		defer os.Remove(archiveFilename)
-		return uploadFunc(archiveFilename)
+		result, err := uploadFunc(archiveFilename)
+		cleanup()
+		return result, err
 	}
 }
 
