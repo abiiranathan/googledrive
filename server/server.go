@@ -7,7 +7,7 @@ import (
 	"net/http"
 )
 
-// Server to intercept access_token from redirect url.
+// AccessTokenServer intercepts the  access_token from redirect url.
 type AccessTokenServer struct {
 	port string // Port to listen on
 }
@@ -16,7 +16,7 @@ func NewTokenServer(port string) *AccessTokenServer {
 	return &AccessTokenServer{port: port}
 }
 
-// Runs an http server to intercept the client token sent from the browser.
+// Run runs an HTTP server to intercept the client token sent from the browser.
 // When token arrives, it's written onto the channel and server shutdown.
 // If context expires, the server should also exit with an error.
 func (s *AccessTokenServer) Run(ctx context.Context, tokenChan chan string) {
