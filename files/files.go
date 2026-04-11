@@ -7,7 +7,7 @@ import (
 	"github.com/abiiranathan/walkman"
 )
 
-// Returns all the files in the directory.
+// GetAllFiles returns all the files in the directory.
 // Recurses to find all the paths in parallel using walkman module.
 // skip: names of files to ignore e.g .git, .env etc
 func GetAllFiles(localPath string, skip ...string) ([]string, error) {
@@ -24,7 +24,7 @@ func GetAllFiles(localPath string, skip ...string) ([]string, error) {
 	return files, nil
 }
 
-// GetRelativePaths returns a file path with the given base directory removed and the directory
+// GetRelativePath returns a file path with the given base directory removed and the directory
 // name of the base directory added to the start of each path.
 // It takes a path to a file and a base directory
 // as input parameters. The function removes the base directory from each file path in the input slice,

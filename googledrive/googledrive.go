@@ -30,12 +30,12 @@ type GoogleDriveService struct {
 	compression Compession
 }
 
-// Initialize a new GoogleDriveService.
+// NewGoogleDriveService initializes a new GoogleDriveService.
 // If compression is provided, every file is compressed before being sent.
-func NewGoogleDriveService(client *http.Client, compression ...Compession) *GoogleDriveService {
+func NewGoogleDriveService(client *http.Client, compression ...Compession) (*GoogleDriveService, error) {
 	service, err := drive.NewService(context.Background(), option.WithHTTPClient(client))
 	if err != nil {
-		log.Fatalf("Failed to create Drive API client: %v\n", err)
+		return nil, fmt.Errorf("failed to create Drive API client: %v", err)
 	}
 
 	svc := &GoogleDriveService{
@@ -49,12 +49,13 @@ func NewGoogleDriveService(client *http.Client, compression ...Compession) *Goog
 		svc.compression = compression[0]
 	}
 
-	return svc
+	return svc, nil
 }
 
-// Uploads all files in directory syncronously.
+// UploadDirectory uploads all files in a directory synchronously.
 // All intermediate directories are created.
-func (svc *GoogleDriveService) UploadDirectory(dirname string, drivePath string) (driveFiles []*drive.File, err error) {
+func (svc *GoogleDriveService) UploadDirectory(
+	dirname string, drivePath string) (driveFiles []*drive.File, err error) {
 	filePaths, err := files.GetAllFiles(dirname)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read directory: %s - %v", dirname, err)
@@ -103,7 +104,8 @@ func (svc *GoogleDriveService) UploadDirectory(dirname string, drivePath string)
 	}
 }
 
-func (svc *GoogleDriveService) UploadFile(localPath string, fileInfo fs.FileInfo, drivePath string) (*drive.File, error) {
+func (svc *GoogleDriveService) UploadFile(
+	localPath string, fileInfo fs.FileInfo, drivePath string) (*drive.File, error) {
 	// Closure to perform the actual upload
 	uploadFunc := func(localPath string) (*drive.File, error) {
 		// Upload the file Drive
@@ -129,30 +131,33 @@ func (svc *GoogleDriveService) UploadFile(localPath string, fileInfo fs.FileInfo
 }
 
 func (svc *GoogleDriveService) CreateFileArchive(localPath string) (archive string, err error) {
-	if svc.compression == GZipCompression {
+	switch svc.compression {
+	case GZipCompression:
 		archive = tarGzipFilename(localPath)
 		err = files.GZip([]string{localPath}, archive)
-	} else if svc.compression == ZipCompression {
+	case ZipCompression:
 		archive = zipFilename(localPath)
 		err = files.Zip([]string{localPath}, archive)
-	} else if svc.compression == NoCompression {
+	case NoCompression:
 		return localPath, nil
-	} else {
+	default:
 		err = fmt.Errorf("unsupported compression algorithm")
 	}
 	return archive, err
 }
 
-func (svc *GoogleDriveService) CreateDirArchive(dirname string, paths []string) (archive string, err error) {
-	if svc.compression == GZipCompression {
+func (svc *GoogleDriveService) CreateDirArchive(
+	dirname string, paths []string) (archive string, err error) {
+	switch svc.compression {
+	case GZipCompression:
 		archive = tarGzipFilename(dirname)
 		err = files.GZip(paths, archive)
-	} else if svc.compression == ZipCompression {
+	case ZipCompression:
 		archive = zipFilename(dirname)
 		err = files.Zip(paths, archive)
-	} else if svc.compression == NoCompression {
+	case NoCompression:
 		return dirname, nil
-	} else {
+	default:
 		err = fmt.Errorf("unsupported compression algorithm")
 	}
 	return archive, err
@@ -161,7 +166,7 @@ func (svc *GoogleDriveService) CreateDirArchive(dirname string, paths []string) 
 // Keep track of created directory IDS
 var dirCache = make(map[string]string)
 
-// Creates all the directories and returns the map of dir segments to Ids
+// MkdirAll creates all the directories and returns the map of dir segments to Ids
 // Downloads/pdfs -> map["Downloads"]="xhhhsh.......", map["pdfs"]="ufghhd...."
 // dirId -> Innermost directory id.
 func (svc *GoogleDriveService) MkdirAll(
@@ -207,9 +212,10 @@ func (svc *GoogleDriveService) MkdirAll(
 	return m, prevDirID, nil
 }
 
-// getOrCreateDirectoryID returns the ID of the directory with the given name
+// GetOrCreateDirectory returns the ID of the directory with the given name
 // under the given parent directory, creating it if necessary.
-func GetOrCreateDirectory(ctx context.Context, client *drive.Service, dirName string, parentID string) (*drive.File, error) {
+func GetOrCreateDirectory(
+	ctx context.Context, client *drive.Service, dirName string, parentID string) (*drive.File, error) {
 	// Check if the directory already exists.
 	query := fmt.Sprintf("mimeType='application/vnd.google-apps.folder' and trashed=false and name='%s' and '%s' in parents", dirName, parentID)
 	results, err := client.Files.List().Q(query).PageSize(1).Fields("nextPageToken, files(id)").Do()
@@ -235,9 +241,11 @@ func GetOrCreateDirectory(ctx context.Context, client *drive.Service, dirName st
 	return dir, nil
 }
 
-// getOrCreateFile returns the ID of the file with the given name
+// GetOrCreateFile returns the ID of the file with the given name
 // under the given parent directory, creating it if necessary.
-func GetOrCreateFile(ctx context.Context, svc *GoogleDriveService, fileName string, media io.Reader, parentID string) (*drive.File, error) {
+func GetOrCreateFile(
+	ctx context.Context, svc *GoogleDriveService, fileName string, media io.Reader, parentID string,
+) (*drive.File, error) {
 	// Check if the file already exists.
 	query := fmt.Sprintf("trashed=false and name='%s' and '%s' in parents", fileName, parentID)
 	results, err := svc.service.Files.List().Q(query).PageSize(1).Fields("nextPageToken, files(id)").Do()

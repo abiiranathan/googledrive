@@ -117,22 +117,33 @@ func main() {
 
 	// Initialize upload service with the http client
 	// Pass in the compression.
-	service := googledrive.NewGoogleDriveService(client, compression)
+	service, err := googledrive.NewGoogleDriveService(client, compression)
+	if err != nil {
+		log.Fatalf("Failed to create Google Drive service: %v\n", err)
+	}
+
 	// Upload all the paths
-	upload(service, drivePathID, localPaths...)
+	if err := upload(service, drivePathID, localPaths...); err != nil {
+		log.Fatalf("upload failed: %v\n", err)
+	}
 }
 
-func upload(svc *googledrive.GoogleDriveService, drivePathID string, localPaths ...string) {
+func upload(svc *googledrive.GoogleDriveService, drivePathID string, localPaths ...string) error {
 	for _, localPath := range localPaths {
 		fi, err := os.Stat(localPath)
 		if err != nil {
-			log.Fatalf("Failed to get path info: %v\n", err)
+			return fmt.Errorf("failed to stat file: %s - %v", localPath, err)
 		}
 
 		if fi.IsDir() {
-			svc.UploadDirectory(localPath, drivePathID)
+			if _, err := svc.UploadDirectory(localPath, drivePathID); err != nil {
+				return fmt.Errorf("failed to upload directory: %s - %v", localPath, err)
+			}
 		} else {
-			svc.UploadFile(localPath, fi, drivePathID)
+			if _, err := svc.UploadFile(localPath, fi, drivePathID); err != nil {
+				return fmt.Errorf("failed to upload file: %s - %v", localPath, err)
+			}
 		}
 	}
+	return nil
 }

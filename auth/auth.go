@@ -15,7 +15,7 @@ import (
 	"google.golang.org/api/drive/v2"
 )
 
-// Configures authentication to google cloud.
+// GoogleAuth handles the authentication flow for Google Drive API.
 type GoogleAuth struct {
 	// Path to credentials.json for your google cloud API.
 	CredentialFile string
@@ -27,7 +27,7 @@ type GoogleAuth struct {
 	TokenServer *server.AccessTokenServer
 }
 
-// Reads credentials.json and configures an *http.Client with
+// GetClient reads credentials.json and configures an *http.Client with
 // the access_token. If the access token does not exist, its created(required the signin with google prompt)
 func (auth *GoogleAuth) GetClient() (*http.Client, error) {
 	// Read the Google API credentials from a file

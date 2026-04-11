@@ -9,6 +9,7 @@ import (
 	"os"
 )
 
+// CreateGZipArchive creates a .tar.gz archive from the given files and writes it to the provided writer.
 // https://www.arthurkoziel.com/writing-tar-gz-files-in-go/
 func CreateGZipArchive(files []string, buf io.Writer) error {
 	gw, _ := gzip.NewWriterLevel(buf, gzip.BestCompression)
@@ -67,7 +68,7 @@ func addToTarArchive(tw *tar.Writer, filename string) error {
 	return nil
 }
 
-// Create .tar.gz archive for files. Write output to outputZipFilename.
+// GZip creates a .tar.gz archive for the given files and writes it to outputTarFilename.
 func GZip(files []string, outputTarFilename string) error {
 	out, err := os.Create(outputTarFilename)
 	if err != nil {
@@ -77,7 +78,7 @@ func GZip(files []string, outputTarFilename string) error {
 	return CreateGZipArchive(files, out)
 }
 
-// Create .zip archive for files. Write output to outputZipFilename.
+// Zip creates a .zip archive for the given files and writes it to outputZipFilename.
 func Zip(files []string, outputZipFilename string) error {
 	out, err := os.Create(outputZipFilename)
 	if err != nil {
@@ -91,7 +92,7 @@ func CreateZipArchive(files []string, buf io.Writer) error {
 	zipWriter := zip.NewWriter(buf)
 	defer zipWriter.Close()
 
-	// Iterate over files and and add them to the tar archive
+	// Iterate over files and and add them to the zip archive
 	for _, file := range files {
 		err := addToZipArchive(zipWriter, file)
 		if err != nil {
