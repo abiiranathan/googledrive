@@ -15,13 +15,13 @@ import (
 	"os"
 
 	"github.com/abiiranathan/googledrive/auth"
-	"github.com/abiiranathan/googledrive/googledrive"
+	"github.com/abiiranathan/googledrive/driveapi"
 	"github.com/abiiranathan/googledrive/server"
 )
 
 var UsageText = `
 
-Usage: gdrive [OPTIONS] <drive_path_id> <local_path_1> [<local_path_2> ...]
+Usage: googledrive [OPTIONS] <drive_path_id> <local_path_1> [<local_path_2> ...]
 
 Description:
    This program uploads files from local machine to google drive.
@@ -40,8 +40,8 @@ Options:
    -h, --help           Show this help message and exit.
 
 Example:
-   gdrive -creds /path/to/creds.json -token /path/to/token.json -port 8080 1pwmMXssnt1I5AORDJcNkHWVeVurTacx15 /home/user/Documents
-   gdrive 1pwmMXssnt1I5AORDJcNkHWVeVurTacx15 /home/user/Documents /home/user/Pictures
+	googledrive -creds /path/to/creds.json -token /path/to/token.json -port 8080 1pwmMXssnt1I5AORDJcNkHWVeVurTacx15 /home/user/Documents
+	googledrive 1pwmMXssnt1I5AORDJcNkHWVeVurTacx15 /home/user/Documents /home/user/Pictures
 
 
 Enable the Google Drive API: 
@@ -108,16 +108,16 @@ func main() {
 		log.Fatalf("Failed to create Drive client: %v\n", err)
 	}
 
-	var compression googledrive.Compession
+	var compression driveapi.Compession
 	if GZipCompress {
-		compression = googledrive.GZipCompression
+		compression = driveapi.GZipCompression
 	} else if ZipCompress {
-		compression = googledrive.ZipCompression
+		compression = driveapi.ZipCompression
 	}
 
 	// Initialize upload service with the http client
 	// Pass in the compression.
-	service, err := googledrive.NewGoogleDriveService(client, compression)
+	service, err := driveapi.NewGoogleDriveService(client, compression)
 	if err != nil {
 		log.Fatalf("Failed to create Google Drive service: %v\n", err)
 	}
@@ -128,7 +128,7 @@ func main() {
 	}
 }
 
-func upload(svc *googledrive.GoogleDriveService, drivePathID string, localPaths ...string) error {
+func upload(svc *driveapi.GoogleDriveService, drivePathID string, localPaths ...string) error {
 	for _, localPath := range localPaths {
 		fi, err := os.Stat(localPath)
 		if err != nil {

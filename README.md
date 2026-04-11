@@ -1,10 +1,10 @@
-# gdrive
+# googledrive
 
 
-[![GitHub license](https://img.shields.io/github/license/abiiranathan/gdrive)](https://github.com/abiiranathan/gdrive/blob/main/LICENSE)
-[![GoDoc](https://godoc.org/github.com/abiiranathan/gdrive?status.svg)](https://godoc.org/github.com/abiiranathan/gdrive)
+[![GitHub license](https://img.shields.io/github/license/abiiranathan/googledrive)](https://github.com/abiiranathan/googledrive/blob/main/LICENSE)
+[![GoDoc](https://godoc.org/github.com/abiiranathan/googledrive?status.svg)](https://godoc.org/github.com/abiiranathan/googledrive)
 
-*gdrive* is a command-line interface (CLI) and set of APIs for uploading files and folders to Google Drive. This project makes use of the Google Drive API to perform the upload operation. It's written in the Go programming language.
+*googledrive* is a command-line interface (CLI) and set of APIs for uploading files and folders to Google Drive. This project makes use of the Google Drive API to perform the upload operation. It's written in the Go programming language.
 
 ## Features
 - Upload files and folders from local machine to Google Drive.
@@ -28,20 +28,20 @@ Before using this CLI, you must:
 
 ### Installation of the CLI:
 ```bash
-go install github.com/abiiranathan/gdrive@latest
+go install github.com/abiiranathan/googledrive@latest
 ```
 
 ### Installation of the client APIs
 ```
-go get github.com/abiiranathan/gdrive
+go get github.com/abiiranathan/googledrive
 ```
 
 See [usage example](./main.go) on how to use the APIs.
 
 ### Usage:
 
-Run `gdrive --help` to get detailed usage instructions.
+Run `googledrive --help` to get detailed usage instructions.
 
 ---
 ### Download pre-compiled Linux x86_64(64 bit) binary or a windows executable.(64 bit)
-If you want to hack on something quickly, download pre-compiled version from the [Releases](http://github.com/abiiranathan/gdrive/releases)
+If you want to hack on something quickly, download pre-compiled version from the [Releases](http://github.com/abiiranathan/googledrive/releases)

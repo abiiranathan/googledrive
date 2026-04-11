@@ -1,4 +1,4 @@
-package googledrive
+package driveapi
 
 import (
 	"context"
@@ -171,7 +171,7 @@ var dirCache = make(map[string]string)
 // dirId -> Innermost directory id.
 func (svc *GoogleDriveService) MkdirAll(
 	dirPath string,
-	gdriveParentId string,
+	googledriveParentId string,
 ) (dirmap map[string]string, dirId string, err error) {
 
 	// Split the directory path into individual directory names.
@@ -187,7 +187,7 @@ func (svc *GoogleDriveService) MkdirAll(
 		}
 
 		if index == 0 {
-			prevDirID = gdriveParentId
+			prevDirID = googledriveParentId
 		}
 
 		// Check if dirName in already cache
