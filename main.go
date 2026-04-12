@@ -20,7 +20,9 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
+	"os"
 
 	"github.com/abiiranathan/gdrive"
 	"github.com/abiiranathan/googledrive/auth"
@@ -31,7 +33,23 @@ import (
 	"github.com/abiiranathan/googledrive/server"
 )
 
+// Version is set at build time using -ldflags.
+// It should be a semantic version string like "v1.2.3" or "1.2.3".
+var (
+	Version   = "dev"
+	Commit    = "none"
+	BuildDate = "unknown"
+)
+
 func main() {
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "--version", "-v", "version":
+			fmt.Printf("googledrive version: %s\nCommit: %s\nBuilt At: %s\n", Version, Commit, BuildDate)
+			os.Exit(0)
+		}
+	}
+
 	cfg := config.Parse()
 
 	// Build the shared OAuth2 HTTP client used by both subcommands.
