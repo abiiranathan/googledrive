@@ -86,8 +86,8 @@ func Parse() *Config {
 	cli := goflag.New()
 
 	// ── Global flags (available to both subcommands) ──────────────────────────
-	cli.FilePath("creds", "c", &cfg.CredentialsFile, "Path to Google API credentials JSON file")
-	cli.FilePath("token", "t", &cfg.TokenFile, "Path to cached OAuth2 token JSON file")
+	cli.FilePath("creds", "c", &cfg.CredentialsFile, "Path to Google API credentials JSON file").Required()
+	cli.String("token", "t", &cfg.TokenFile, "Path to cached OAuth2 token JSON file")
 	cli.String("port", "P", &cfg.Port, "Local port for the OAuth2 callback server")
 	cli.Bool("gzip", "g", &cfg.GZip, "Compress uploads as .tar.gz before sending")
 	cli.Bool("zip", "z", &cfg.Zip, "Compress uploads as .zip before sending")
