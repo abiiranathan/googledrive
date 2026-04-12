@@ -1,0 +1,76 @@
+// Command googledrive uploads local files/directories to Google Drive
+// or downloads files from Google Drive to the local filesystem.
+//
+// Subcommands:
+//
+//	upload    [--parent <folder_id>] --paths <path>[,<path>...]
+//	download  --file-id <id> --output <local_path>
+//
+// Global flags (--creds, --token, --port, --gzip, --zip) may appear before
+// the subcommand name. Run with --help for the full reference.
+//
+// Enable the Google Drive API:
+//
+//	https://console.cloud.google.com/flows/enableapi?apiid=drive.googleapis.com
+//
+// Create API credentials.json:
+//
+//	https://console.cloud.google.com/apis/credentials
+package main
+
+import (
+	"context"
+	"log"
+
+	"github.com/abiiranathan/gdrive"
+	"github.com/abiiranathan/googledrive/auth"
+	"github.com/abiiranathan/googledrive/driveapi"
+	"github.com/abiiranathan/googledrive/internal/config"
+	"github.com/abiiranathan/googledrive/internal/downloader"
+	"github.com/abiiranathan/googledrive/internal/uploader"
+	"github.com/abiiranathan/googledrive/server"
+)
+
+func main() {
+	cfg := config.Parse()
+
+	// Build the shared OAuth2 HTTP client used by both subcommands.
+	authSvc := auth.GoogleAuth{
+		CredentialFile: cfg.CredentialsFile,
+		TokenFile:      cfg.TokenFile,
+		RedirectURL:    cfg.RedirectURL(),
+		TokenServer:    server.NewTokenServer(cfg.Port),
+	}
+
+	httpClient, err := authSvc.GetClient()
+	if err != nil {
+		log.Fatalf("auth: failed to create Drive client: %v", err)
+	}
+
+	ctx := context.Background()
+
+	if cfg.Download {
+		// ── download subcommand ───────────────────────────────────────────────
+		driveClient, err := gdrive.NewDriveClient(ctx, httpClient)
+		if err != nil {
+			log.Fatalf("downloader: failed to initialise gdrive client: %v", err)
+		}
+
+		dl := downloader.New(driveClient)
+		if err := dl.Download(ctx, cfg.FileID, cfg.OutputPath); err != nil {
+			log.Fatalf("downloader: %v", err)
+		}
+		return
+	}
+
+	// ── upload subcommand ─────────────────────────────────────────────────────
+	driveSvc, err := driveapi.NewGoogleDriveService(httpClient, cfg.Compression())
+	if err != nil {
+		log.Fatalf("uploader: failed to create Google Drive service: %v", err)
+	}
+
+	ul := uploader.New(driveSvc)
+	if err := ul.Upload(cfg.DriveParentID, cfg.LocalPaths...); err != nil {
+		log.Fatalf("uploader: %v", err)
+	}
+}
