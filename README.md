@@ -14,6 +14,10 @@
 - Authentication with Google Drive API using API credentials file and token file.
 - Automatic access_token capture and renewal.
 - Skip existing files.
+- `sync` lists existing files once per destination folder via
+  `github.com/abiiranathan/gdrive` and uploads only missing files. Each local
+  directory keeps its own same-named Drive folder (for example `uploads/`)
+  beside the database dumps, without mixing files into the dump folder.
 - Automatically create intermediate folders if missing.
   
 ## Prerequisites

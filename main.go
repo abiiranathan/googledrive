@@ -4,7 +4,14 @@
 // Subcommands:
 //
 //	upload    [--parent <folder_id>] --paths <path>[,<path>...]
+//	sync      [--parent <folder_id>] --paths <path>[,<path>...]
 //	download  --file-id <id> --output <local_path>
+//
+// `sync` uploads only files missing from the destination Drive folder. It
+// lists existing files once per folder through github.com/abiiranathan/gdrive
+// and maps each local directory to a Drive folder with the same name on disk
+// (preserving any relative subdirectories), so uploads stay grouped beside
+// the database dumps without mixing files together.
 //
 // Global flags (--creds, --token, --port, --gzip, --zip) may appear before
 // the subcommand name. Run with --help for the full reference.
@@ -81,13 +88,19 @@ func main() {
 		return
 	}
 
-	// ── upload subcommand ─────────────────────────────────────────────────────
+	// ── upload / sync subcommands ─────────────────────────────────────────────
 	driveSvc, err := driveapi.NewGoogleDriveService(httpClient, cfg.Compression())
 	if err != nil {
 		log.Fatalf("uploader: failed to create Google Drive service: %v", err)
 	}
 
 	ul := uploader.New(driveSvc)
+	if cfg.Sync {
+		if err := ul.Sync(cfg.DriveParentID, cfg.LocalPaths...); err != nil {
+			log.Fatalf("sync: %v", err)
+		}
+		return
+	}
 	if err := ul.Upload(cfg.DriveParentID, cfg.LocalPaths...); err != nil {
 		log.Fatalf("uploader: %v", err)
 	}

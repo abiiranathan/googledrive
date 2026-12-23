@@ -16,8 +16,12 @@ import (
 type mockDrive struct {
 	uploadedFiles []fileCall
 	uploadedDirs  []dirCall
+	syncedDirs    []dirCall
 	fileErr       error
 	dirErr        error
+	syncUploaded  int
+	syncSkipped   int
+	syncErr       error
 }
 
 type fileCall struct{ path, parentID string }
@@ -31,6 +35,11 @@ func (m *mockDrive) UploadFile(localPath string, fi os.FileInfo, parentID string
 func (m *mockDrive) UploadDirectory(localPath, parentID string) ([]*drive.File, error) {
 	m.uploadedDirs = append(m.uploadedDirs, dirCall{localPath, parentID})
 	return nil, m.dirErr
+}
+
+func (m *mockDrive) SyncDirectory(localPath, parentID string) (int, int, error) {
+	m.syncedDirs = append(m.syncedDirs, dirCall{localPath, parentID})
+	return m.syncUploaded, m.syncSkipped, m.syncErr
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -174,5 +183,49 @@ func TestUpload_DriveDirError_Propagates(t *testing.T) {
 	}
 	if !errors.Is(err, mock.dirErr) {
 		t.Errorf("expected wrapped permission error, got: %v", err)
+	}
+}
+
+func TestSync_CallsSyncDirectory(t *testing.T) {
+	dir1 := tempDir(t)
+	dir2 := tempDir(t)
+	mock := &mockDrive{syncUploaded: 2, syncSkipped: 3}
+	ul := uploader.New(mock)
+
+	if err := ul.Sync("parent-sync", dir1, dir2); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(mock.syncedDirs) != 2 {
+		t.Fatalf("expected 2 sync calls, got %d", len(mock.syncedDirs))
+	}
+	if mock.syncedDirs[0].parentID != "parent-sync" {
+		t.Errorf("parentID: got %q, want parent-sync", mock.syncedDirs[0].parentID)
+	}
+}
+
+func TestSync_DefaultsToRoot(t *testing.T) {
+	dir := tempDir(t)
+	mock := &mockDrive{}
+	ul := uploader.New(mock)
+
+	if err := ul.Sync("", dir); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if mock.syncedDirs[0].parentID != "root" {
+		t.Errorf("expected root parent, got %q", mock.syncedDirs[0].parentID)
+	}
+}
+
+func TestSync_ErrorPropagates(t *testing.T) {
+	dir := tempDir(t)
+	mock := &mockDrive{syncErr: errors.New("drive unavailable")}
+	ul := uploader.New(mock)
+
+	err := ul.Sync("parent", dir)
+	if err == nil {
+		t.Fatal("expected error, got nil")
+	}
+	if !errors.Is(err, mock.syncErr) {
+		t.Errorf("expected wrapped sync error, got: %v", err)
 	}
 }

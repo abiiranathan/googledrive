@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/abiiranathan/gdrive"
 	"github.com/abiiranathan/googledrive/files"
 	"google.golang.org/api/drive/v3"
 	"google.golang.org/api/option"
@@ -24,9 +25,36 @@ const (
 	ZipCompression
 )
 
+const driveRootID = "root"
+
+// DriveFileClient is the subset of gdrive.DriveClient used by SyncDirectory,
+// plus folder lookup/creation. It is an interface so sync logic can be
+// unit-tested without network calls.
+type DriveFileClient interface {
+	ListFilesInFolder(ctx context.Context, parentFolderID string) ([]gdrive.FileInfo, error)
+	UploadFile(ctx context.Context, filePath, fileName, parentFolderID string) (string, error)
+	EnsureFolder(ctx context.Context, name, parentFolderID string) (string, error)
+}
+
+// driveFileClient adapts gdrive.DriveClient and the existing folder helper to
+// the DriveFileClient interface.
+type driveFileClient struct {
+	*gdrive.DriveClient
+	service *drive.Service
+}
+
+func (c *driveFileClient) EnsureFolder(
+	ctx context.Context, name string, parentFolderID string) (string, error) {
+	dir, err := GetOrCreateDirectory(ctx, c.service, name, parentFolderID)
+	if err != nil {
+		return "", err
+	}
+	return dir.Id, nil
+}
+
 type GoogleDriveService struct {
 	service     *drive.Service
-	client      *http.Client
+	driveClient DriveFileClient
 	compression Compression
 }
 
@@ -37,10 +65,14 @@ func NewGoogleDriveService(client *http.Client, compression ...Compression) (*Go
 	if err != nil {
 		return nil, fmt.Errorf("failed to create Drive API client: %v", err)
 	}
+	gdriveClient, err := gdrive.NewDriveClient(context.Background(), client)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create gdrive client: %v", err)
+	}
 
 	svc := &GoogleDriveService{
 		service:     service,
-		client:      client,
+		driveClient: &driveFileClient{DriveClient: gdriveClient, service: service},
 		compression: NoCompression,
 	}
 
@@ -105,6 +137,150 @@ func (svc *GoogleDriveService) UploadDirectory(
 		cleanup()
 		return []*drive.File{driveFile}, err
 	}
+}
+
+// SyncDirectory uploads only files that do not already exist in the target
+// Drive folder. A local directory gets its own Drive folder named after the
+// directory on disk (matching UploadDirectory's layout), and its contents are
+// synced into that folder with any relative subdirectories preserved. Existing
+// files are listed once per destination folder through gdrive's
+// ListFilesInFolder and skipped without being opened or uploaded.
+func (svc *GoogleDriveService) SyncDirectory(
+	localPath string, parentID string) (uploaded, skipped int, err error) {
+	if parentID == "" {
+		parentID = driveRootID
+	}
+	if svc.compression != NoCompression {
+		return 0, 0, fmt.Errorf("sync does not support compression")
+	}
+	if svc.driveClient == nil {
+		return 0, 0, fmt.Errorf("drive file client is not configured")
+	}
+
+	absPath, err := filepath.Abs(localPath)
+	if err != nil {
+		return 0, 0, fmt.Errorf("failed to resolve path %q: %w", localPath, err)
+	}
+	localPath = absPath
+	fi, err := os.Stat(localPath)
+	if err != nil {
+		return 0, 0, fmt.Errorf("cannot access %q: %w", localPath, err)
+	}
+
+	state := &syncState{
+		ctx:      context.Background(),
+		svc:      svc,
+		existing: make(map[string]map[string]bool),
+		folders:  make(map[string]string),
+	}
+	rootFolderID := parentID
+	type localEntry struct {
+		path     string
+		relative string
+	}
+	var entries []localEntry
+	if fi.IsDir() {
+		rootFolderID, err = state.ensureFolder(parentID, filepath.Base(localPath))
+		if err != nil {
+			return 0, 0, fmt.Errorf("failed to create folder %q: %w", filepath.Base(localPath), err)
+		}
+		filePaths, err := files.GetAllFiles(localPath)
+		if err != nil {
+			return 0, 0, fmt.Errorf("failed to read directory: %s - %v", localPath, err)
+		}
+		for _, filePath := range filePaths {
+			info, err := os.Stat(filePath)
+			if err != nil {
+				return 0, 0, fmt.Errorf("failed to get file info: %s - %v", filePath, err)
+			}
+			if info.IsDir() {
+				continue
+			}
+			relative, err := filepath.Rel(localPath, filePath)
+			if err != nil {
+				return 0, 0, fmt.Errorf("failed to resolve relative path for %q: %w", filePath, err)
+			}
+			entries = append(entries, localEntry{path: filePath, relative: relative})
+		}
+	} else if fi.Mode().IsRegular() {
+		entries = append(entries, localEntry{
+			path:     localPath,
+			relative: filepath.Base(localPath),
+		})
+	} else {
+		return 0, 0, fmt.Errorf("%q is not a regular file or directory", localPath)
+	}
+
+	for _, entry := range entries {
+		destParent := rootFolderID
+		relativeDir := filepath.Dir(entry.relative)
+		if relativeDir != "." && relativeDir != "" {
+			destParent, err = state.ensureFolder(rootFolderID, filepath.ToSlash(relativeDir))
+			if err != nil {
+				return uploaded, skipped, fmt.Errorf("failed to create directory for %q: %w", entry.path, err)
+			}
+		}
+		existing, err := state.existingFiles(destParent)
+		if err != nil {
+			return uploaded, skipped, fmt.Errorf("failed to list existing files in %q: %w", destParent, err)
+		}
+		fileName := filepath.Base(entry.path)
+		if existing[fileName] {
+			log.Printf("%q already exists; skipping upload\n", fileName)
+			skipped++
+			continue
+		}
+		if _, err := svc.driveClient.UploadFile(state.ctx, entry.path, fileName, destParent); err != nil {
+			return uploaded, skipped, fmt.Errorf("uploading %q: %w", entry.path, err)
+		}
+		existing[fileName] = true
+		uploaded++
+	}
+	return uploaded, skipped, nil
+}
+
+type syncState struct {
+	ctx      context.Context
+	svc      *GoogleDriveService
+	existing map[string]map[string]bool
+	folders  map[string]string
+}
+
+func (s *syncState) existingFiles(parentID string) (map[string]bool, error) {
+	if names, ok := s.existing[parentID]; ok {
+		return names, nil
+	}
+	infos, err := s.svc.driveClient.ListFilesInFolder(s.ctx, parentID)
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[string]bool, len(infos))
+	for _, info := range infos {
+		names[info.Name] = true
+	}
+	s.existing[parentID] = names
+	return names, nil
+}
+
+func (s *syncState) ensureFolder(rootParentID, relativeDir string) (string, error) {
+	current := rootParentID
+	for _, part := range strings.Split(filepath.ToSlash(relativeDir), "/") {
+		if part == "" || part == "." {
+			continue
+		}
+		key := current + "\x00" + part
+		if id, ok := s.folders[key]; ok {
+			current = id
+			continue
+		}
+		id, err := s.svc.driveClient.EnsureFolder(s.ctx, part, current)
+		if err != nil {
+			return "", err
+		}
+		s.folders[key] = id
+		current = id
+	}
+	return current, nil
 }
 
 func (svc *GoogleDriveService) UploadFile(

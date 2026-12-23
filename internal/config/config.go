@@ -41,6 +41,9 @@ type Config struct {
 	// Download is true when the download subcommand was invoked.
 	Download bool
 
+	// Sync is true when the sync subcommand was invoked.
+	Sync bool
+
 	// DriveParentID is the destination folder ID for uploads.
 	// Defaults to DriveRoot when --parent is not supplied.
 	DriveParentID string
@@ -112,6 +115,25 @@ func Parse() *Config {
 		StringSlice("paths", "f", &uploadPaths, "Comma-separated local file or directory paths to upload").
 		Required()
 
+	// ── sync subcommand ───────────────────────────────────────────────────────
+	var (
+		syncParent string
+		syncPaths  []string
+	)
+
+	cli.SubCommand("sync", "Upload only files missing from the destination Drive folder", func() {
+		if syncParent == "" {
+			syncParent = DriveRoot
+		}
+		cfg.Sync = true
+		cfg.DriveParentID = syncParent
+		cfg.LocalPaths = syncPaths
+	}).
+		String("parent", "p", &syncParent,
+			"Drive folder ID to upload into (omit to upload to Drive root)").
+		StringSlice("paths", "f", &syncPaths, "Comma-separated local file or directory paths to sync").
+		Required()
+
 	// ── download subcommand ───────────────────────────────────────────────────
 	cli.SubCommand("download", "Download a file from Google Drive to the local filesystem", func() {
 		cfg.Download = true
@@ -126,7 +148,7 @@ func Parse() *Config {
 	}
 
 	if subcmd == nil {
-		log.Fatalln("error: a subcommand is required (upload or download)\nRun with --help for usage.")
+		log.Fatalln("error: a subcommand is required (upload, sync or download)\nRun with --help for usage.")
 	}
 
 	// Execute the matched subcommand handler to populate cfg.
@@ -135,6 +157,9 @@ func Parse() *Config {
 	// ── Post-parse validation ─────────────────────────────────────────────────
 	if !cfg.Download && cfg.GZip && cfg.Zip {
 		log.Fatalln("error: --gzip and --zip are mutually exclusive; choose one compression format")
+	}
+	if cfg.Sync && (cfg.GZip || cfg.Zip) {
+		log.Fatalln("error: sync does not support --gzip or --zip compression")
 	}
 
 	return cfg

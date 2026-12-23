@@ -27,6 +27,10 @@ type DriveUploader interface {
 	// folder identified by parentID, preserving the directory structure.
 	// It returns the metadata of every Drive file created during the upload.
 	UploadDirectory(localPath string, parentID string) ([]*drive.File, error)
+
+	// SyncDirectory uploads only files missing from parentID, placing directory
+	// contents directly inside parentID and returning uploaded/skipped counts.
+	SyncDirectory(localPath string, parentID string) (uploaded, skipped int, err error)
 }
 
 // Uploader orchestrates uploading one or more local paths to Google Drive.
@@ -63,6 +67,31 @@ func (u *Uploader) Upload(parentID string, localPaths ...string) error {
 
 // uploadPath stats localPath and delegates to the appropriate DriveUploader
 // method depending on whether it is a regular file or a directory.
+// Sync uploads only files from localPaths that do not already exist in the
+// destination Drive folder. A local directory is mapped to a Drive folder
+// named after it on disk under parentID, preserving any relative
+// subdirectories.
+//
+// Existing files are listed once per destination folder and skipped without
+// uploading again. Sync returns on the first error encountered.
+func (u *Uploader) Sync(parentID string, localPaths ...string) error {
+	if parentID == "" {
+		parentID = "root"
+	}
+	totalUploaded, totalSkipped := 0, 0
+	for _, localPath := range localPaths {
+		uploaded, skipped, err := u.drive.SyncDirectory(localPath, parentID)
+		if err != nil {
+			return fmt.Errorf("syncing %q: %w", localPath, err)
+		}
+		totalUploaded += uploaded
+		totalSkipped += skipped
+	}
+	fmt.Printf("Sync complete: %d uploaded, %d skipped (already existing)\n",
+		totalUploaded, totalSkipped)
+	return nil
+}
+
 func (u *Uploader) uploadPath(localPath, parentID string) error {
 	fi, err := os.Stat(localPath)
 	if err != nil {
